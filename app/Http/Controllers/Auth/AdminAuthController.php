@@ -34,13 +34,21 @@ class AdminAuthController extends Controller
     private function resolveRedirectUrl(): string
     {
         $configured = config('services.google.admin_redirect') ?: config('services.google.student_redirect');
-        $host = request()->getHost();
+        $currentHost = request()->getHost();
+        $isLocal = in_array($currentHost, ['localhost', '127.0.0.1'], true);
 
-        if (empty($configured) || (!in_array($host, ['localhost', '127.0.0.1']) && str_contains($configured, 'localhost'))) {
-            return url('/auth/google/admin/callback');
+        if (!empty($configured)) {
+            $configuredHost = parse_url($configured, PHP_URL_HOST);
+            if ($configuredHost && strcasecmp($configuredHost, $currentHost) === 0) {
+                return $configured;
+            }
         }
 
-        return $configured;
+        if ($isLocal) {
+            return request()->getSchemeAndHttpHost() . '/auth/google/admin/callback';
+        }
+
+        return 'https://' . $currentHost . '/auth/google/admin/callback';
     }
 
     /**
