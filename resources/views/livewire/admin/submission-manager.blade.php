@@ -63,19 +63,45 @@
                                 </span>
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                                <a href="{{ route('admin.submissions.show', $sub->id) }}" class="text-blue-600 hover:text-blue-900 mr-3">Detail</a>
-                                
-                                @if($sub->status !== 'approved')
-                                    <button wire:click="updateStatus({{ $sub->id }}, 'approved')" class="text-green-600 hover:text-green-900 mr-3">Approve</button>
-                                @endif
-                                
-                                @if($sub->status !== 'revision')
-                                    <button wire:click="updateStatus({{ $sub->id }}, 'revision')" class="text-yellow-600 hover:text-yellow-900 mr-3">Revisi</button>
-                                @endif
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <x-admin.action-button
+                                        variant="info"
+                                        icon="eye"
+                                        label="Detail"
+                                        :href="route('admin.submissions.show', $sub->id)"
+                                        title="Lihat Detail Pengajuan" />
 
-                                @if($sub->status !== 'rejected')
-                                    <button wire:click="updateStatus({{ $sub->id }}, 'rejected')" class="text-red-600 hover:text-red-900">Reject</button>
-                                @endif
+                                    @if($sub->status !== 'approved')
+                                        <x-admin.action-button
+                                            variant="success"
+                                            icon="check"
+                                            label="Approve"
+                                            wire:click="updateStatus({{ $sub->id }}, 'approved')"
+                                            wire:target="updateStatus({{ $sub->id }}, 'approved')"
+                                            title="Setujui Pengajuan" />
+                                    @endif
+
+                                    @if($sub->status !== 'revision')
+                                        <x-admin.action-button
+                                            variant="warning"
+                                            icon="revision"
+                                            label="Revisi"
+                                            wire:click="updateStatus({{ $sub->id }}, 'revision')"
+                                            wire:target="updateStatus({{ $sub->id }}, 'revision')"
+                                            title="Minta Revisi Pengajuan" />
+                                    @endif
+
+                                    @if($sub->status !== 'rejected')
+                                        <x-admin.action-button
+                                            variant="danger"
+                                            icon="x"
+                                            label="Reject"
+                                            wire:click="updateStatus({{ $sub->id }}, 'rejected')"
+                                            wire:target="updateStatus({{ $sub->id }}, 'rejected')"
+                                            wire:confirm="Apakah Anda yakin ingin menolak pengajuan dari {{ $sub->name }}?"
+                                            title="Tolak Pengajuan" />
+                                    @endif
+                                </div>
                             </td>
                         </tr>
                     @empty

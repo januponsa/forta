@@ -68,27 +68,67 @@
         }
         .header {
             width: 100%;
-            margin-bottom: 5px;
-            padding-bottom: 0;
+            margin-bottom: 14px;
+            padding-bottom: 8px;
+            border-bottom: 2.5px solid #1f497d;
+        }
+        .header-subrule {
+            border-bottom: 1px solid #1f497d;
+            margin-top: -12px;
+            margin-bottom: 14px;
         }
         .header table {
             width: 100%;
             border: none;
+            border-collapse: collapse;
         }
         .header td {
             border: none;
             padding: 0;
-            vertical-align: bottom;
+            vertical-align: middle;
         }
         .header-logo {
-            width: 120px;
+            width: 115px;
             text-align: left;
-            vertical-align: bottom;
-            padding-bottom: 5px;
+            vertical-align: middle;
+            padding-right: 12px;
         }
         .header-logo img {
-            max-width: 120px;
-            max-height: 55px;
+            max-width: 110px;
+            max-height: 62px;
+            height: auto;
+            width: auto;
+        }
+        .header-text {
+            text-align: center;
+            vertical-align: middle;
+        }
+        .header-univ {
+            font-weight: bold;
+            font-size: 14pt;
+            color: #1f497d;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            line-height: 1.2;
+        }
+        .header-faculty {
+            font-weight: bold;
+            font-size: 11pt;
+            color: #111827;
+            line-height: 1.25;
+            margin-top: 2px;
+        }
+        .header-prodi {
+            font-weight: bold;
+            font-size: 10.5pt;
+            color: #1f497d;
+            line-height: 1.25;
+        }
+        .header-address {
+            font-size: 8.5pt;
+            color: #374151;
+            line-height: 1.3;
+            margin-top: 3px;
         }
         .document-title {
             text-align: center;
@@ -186,22 +226,53 @@
 </head>
 <body>
 
-    <div class="header">
-        <table>
-            <tr>
-                <td class="header-logo">
+    @php
+        $lh = $letterheadData ?? null;
+        $univName = $lh->university_name ?? ($template->university_name ?? 'UNIVERSITAS PRADITA');
+        $facultyName = $lh->faculty ?? null;
+        $prodiName = $lh->study_program ?? null;
+        $campusAddress = $lh->campus_address ?? ($template->campus_address ?? null);
+        $contactInfo = $lh->contact_info ?? ($template->contact_info ?? null);
+        $sepWidth = $lh->separator_width ?? 2;
+        $sepStyle = $lh->separator_style ?? 'solid';
+        $sepColor = $lh->separator_color ?? '#1f497d';
+    @endphp
+
+    <div class="header" contenteditable="false" style="border-bottom: {{ $sepWidth }}px {{ $sepStyle }} {{ $sepColor }};">
+        @if($lh && !empty($lh->header_html))
+            {!! $lh->header_html !!}
+        @else
+            <table>
+                <tr>
+                    <td class="header-logo">
+                        @if(isset($logoData) && $logoData)
+                            <img src="{{ $logoData }}" alt="Logo Institusi">
+                        @endif
+                    </td>
+                    <td class="header-text">
+                        <div class="header-univ">{{ $univName }}</div>
+                        @if($facultyName)
+                            <div class="header-faculty">{{ $facultyName }}</div>
+                        @endif
+                        @if($prodiName)
+                            <div class="header-prodi">{{ $prodiName }}</div>
+                        @endif
+                        @if($campusAddress || $contactInfo)
+                            <div class="header-address">
+                                @if($campusAddress){{ $campusAddress }}@endif
+                                @if($campusAddress && $contactInfo)<br>@endif
+                                @if($contactInfo){{ $contactInfo }}@endif
+                            </div>
+                        @endif
+                    </td>
                     @if(isset($logoData) && $logoData)
-                        <img src="{{ $logoData }}" alt="Logo">
+                        <td style="width: 40px;"></td>
                     @endif
-                </td>
-                <td style="vertical-align: bottom; padding-bottom: 3px;">
-                    @if(isset($template) && $template->university_name)
-                        <div style="font-weight: bold; font-size: 14pt; color: #1f497d;">{{ $template->university_name }}</div>
-                    @endif
-                </td>
-            </tr>
-        </table>
+                </tr>
+            </table>
+        @endif
     </div>
+    <div class="header-subrule" contenteditable="false" style="border-bottom-color: {{ $sepColor }};"></div>
     
     @yield('content')
     

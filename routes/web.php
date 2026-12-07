@@ -139,6 +139,12 @@ Route::prefix('lecturer')->middleware(['auth'])->name('lecturer.')->group(functi
     Route::get('/profile', \App\Livewire\Lecturer\Profile::class)->name('profile');
 });
 
+// Authorized Lecturer Signature & Stamp Assets (Admin or owning Lecturer only)
+Route::middleware(['auth'])->group(function () {
+    Route::get('/assets/lecturers/{lecturer}/signature', [\App\Http\Controllers\LecturerSignatureController::class, 'show'])->name('lecturers.signature.show');
+    Route::get('/assets/lecturers/{lecturer}/stamp', [\App\Http\Controllers\LecturerSignatureController::class, 'showStamp'])->name('lecturers.stamp.show');
+});
+
 // Student Defense Routes
 Route::prefix('student/defenses/internship')->middleware(['auth:student'])->name('student.defenses.internship.')->group(function () {
     Route::get('/status', \App\Livewire\Student\Defense\DefenseStatus::class)->name('status');

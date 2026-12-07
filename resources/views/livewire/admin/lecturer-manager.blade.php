@@ -64,10 +64,12 @@
                                 </div>
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">
-                                @if($lecturer->signature_path)
+                                @if($lecturer->signature_path && (\Illuminate\Support\Facades\Storage::disk('public')->exists(ltrim($lecturer->signature_path, '/')) || \Illuminate\Support\Facades\Storage::disk('private')->exists(ltrim($lecturer->signature_path, '/'))))
                                     <div class="h-12 w-24 bg-gray-50 border border-gray-200 rounded flex items-center justify-center overflow-hidden p-1">
-                                        <img src="{{ Storage::url($lecturer->signature_path) }}" alt="TTD" class="max-h-full max-w-full object-contain">
+                                        <img src="{{ route('lecturers.signature.show', ['lecturer' => $lecturer->id, 'v' => $assetVersion]) }}" alt="TTD {{ $lecturer->name }}" class="max-h-full max-w-full object-contain">
                                     </div>
+                                @elseif($lecturer->signature_path)
+                                    <span class="text-xs text-amber-600 font-medium">File hilang</span>
                                 @else
                                     <span class="text-xs text-slate-400 italic">Belum ada</span>
                                 @endif
@@ -84,8 +86,23 @@
                                 @endif
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                                <button wire:click="edit({{ $lecturer->id }})" class="text-indigo-600 hover:text-indigo-900 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-md transition-colors mr-2">Edit & TTD</button>
-                                <button wire:click="delete({{ $lecturer->id }})" class="text-red-600 hover:text-red-900 bg-red-50 hover:bg-red-100 px-3 py-1.5 rounded-md transition-colors" wire:confirm="Yakin ingin menghapus dosen ini?">Hapus</button>
+                                <div class="inline-flex flex-wrap items-center justify-end gap-1.5">
+                                    <x-admin.action-button
+                                        variant="primary"
+                                        icon="edit"
+                                        label="Edit & TTD"
+                                        wire:click="edit({{ $lecturer->id }})"
+                                        wire:target="edit({{ $lecturer->id }})"
+                                        title="Edit Data & Tanda Tangan Dosen" />
+                                    <x-admin.action-button
+                                        variant="danger"
+                                        icon="trash"
+                                        label="Hapus"
+                                        wire:click="delete({{ $lecturer->id }})"
+                                        wire:target="delete({{ $lecturer->id }})"
+                                        wire:confirm="Yakin ingin menghapus dosen ini?"
+                                        title="Hapus Dosen" />
+                                </div>
                             </td>
                         </tr>
                     @empty
@@ -158,15 +175,19 @@
                         <div class="mt-4 pt-4 border-t border-slate-200">
                             <label class="block text-sm font-semibold text-slate-700 mb-2">Unggah Tanda Tangan (Admin Upload)</label>
                             
-                            @if($existingSignaturePath)
+                            @if($existingSignaturePath && $existingSignatureExists && $lecturerId)
                             <div class="mb-3 flex flex-col items-center p-3 bg-white border border-gray-200 rounded">
                                 <span class="text-xs text-gray-500 mb-2">Tanda Tangan Saat Ini:</span>
-                                <img src="{{ Storage::url($existingSignaturePath) }}" alt="TTD" class="max-h-16 object-contain">
+                                <img src="{{ route('lecturers.signature.show', ['lecturer' => $lecturerId, 'v' => $assetVersion]) }}" alt="Tanda Tangan Saat Ini" class="max-h-16 object-contain">
+                            </div>
+                            @elseif($existingSignaturePath && !$existingSignatureExists)
+                            <div class="mb-3 p-2.5 bg-amber-50 border border-amber-200 rounded text-xs text-amber-700">
+                                File tanda tangan sebelumnya tidak ditemukan di penyimpanan. Unggah file PNG baru untuk memperbaruinya.
                             </div>
                             @endif
 
                             <div class="mt-1 flex items-center">
-                                <input type="file" wire:model="signature" id="signature-upload" class="block w-full text-sm text-gray-500
+                                <input type="file" wire:model="signature" id="signature-upload-{{ $assetVersion }}" accept=".png,image/png" class="block w-full text-sm text-gray-500
                                     file:mr-4 file:py-2 file:px-4
                                     file:rounded-md file:border-0
                                     file:text-sm file:font-semibold
@@ -175,22 +196,38 @@
                                 "/>
                             </div>
                             <p class="mt-1 text-xs text-gray-500">Gunakan format gambar transparan (PNG). Maks 2MB.</p>
-                            @error('signature') <span class="text-sm text-red-600 mt-1 block">{{ $message }}</span> @enderror
+                            @error('signature') <span class="text-sm text-red-600 mt-1 block font-medium">{{ $message }}</span> @enderror
                             <div wire:loading wire:target="signature" class="mt-1 text-xs text-indigo-600">Mengunggah file...</div>
+
+                            @if($signaturePreviewDataUrl)
+                            <div class="mt-3 p-3 bg-indigo-50/50 border border-indigo-200 rounded">
+                                <div class="flex items-center justify-between mb-1.5">
+                                    <span class="text-xs font-semibold text-indigo-900">Preview Tanda Tangan Baru ({{ $selectedSignatureName }})</span>
+                                    <button type="button" wire:click="clearSignature" class="text-xs text-red-600 hover:text-red-800 font-medium">Batal</button>
+                                </div>
+                                <div class="flex justify-center bg-white border border-gray-200 rounded p-2">
+                                    <img src="{{ $signaturePreviewDataUrl }}" alt="Preview Tanda Tangan Baru" class="max-h-16 object-contain">
+                                </div>
+                            </div>
+                            @endif
                         </div>
 
                         <div class="mt-4 pt-4 border-t border-slate-200">
                             <label class="block text-sm font-semibold text-slate-700 mb-2">Unggah Cap Stempel (Hanya jika memiliki jabatan & stempel Institusi/Prodi)</label>
                             
-                            @if($existingStampPath)
+                            @if($existingStampPath && $existingStampExists && $lecturerId)
                             <div class="mb-3 flex flex-col items-center p-3 bg-white border border-gray-200 rounded">
                                 <span class="text-xs text-gray-500 mb-2">Cap Stempel Saat Ini:</span>
-                                <img src="{{ Storage::url($existingStampPath) }}" alt="Stempel" class="max-h-16 object-contain">
+                                <img src="{{ route('lecturers.stamp.show', ['lecturer' => $lecturerId, 'v' => $assetVersion]) }}" alt="Cap Stempel Saat Ini" class="max-h-16 object-contain">
+                            </div>
+                            @elseif($existingStampPath && !$existingStampExists)
+                            <div class="mb-3 p-2.5 bg-amber-50 border border-amber-200 rounded text-xs text-amber-700">
+                                File cap stempel sebelumnya tidak ditemukan di penyimpanan.
                             </div>
                             @endif
 
                             <div class="mt-1 flex items-center">
-                                <input type="file" wire:model="stamp" id="stamp-upload" class="block w-full text-sm text-gray-500
+                                <input type="file" wire:model="stamp" id="stamp-upload-{{ $assetVersion }}" accept=".png,image/png" class="block w-full text-sm text-gray-500
                                     file:mr-4 file:py-2 file:px-4
                                     file:rounded-md file:border-0
                                     file:text-sm file:font-semibold
@@ -199,8 +236,20 @@
                                 "/>
                             </div>
                             <p class="mt-1 text-xs text-gray-500">Gunakan format gambar transparan (PNG). Maks 2MB.</p>
-                            @error('stamp') <span class="text-sm text-red-600 mt-1 block">{{ $message }}</span> @enderror
+                            @error('stamp') <span class="text-sm text-red-600 mt-1 block font-medium">{{ $message }}</span> @enderror
                             <div wire:loading wire:target="stamp" class="mt-1 text-xs text-indigo-600">Mengunggah file...</div>
+
+                            @if($stampPreviewDataUrl)
+                            <div class="mt-3 p-3 bg-indigo-50/50 border border-indigo-200 rounded">
+                                <div class="flex items-center justify-between mb-1.5">
+                                    <span class="text-xs font-semibold text-indigo-900">Preview Cap Stempel Baru ({{ $selectedStampName }})</span>
+                                    <button type="button" wire:click="clearStamp" class="text-xs text-red-600 hover:text-red-800 font-medium">Batal</button>
+                                </div>
+                                <div class="flex justify-center bg-white border border-gray-200 rounded p-2">
+                                    <img src="{{ $stampPreviewDataUrl }}" alt="Preview Cap Stempel Baru" class="max-h-16 object-contain">
+                                </div>
+                            </div>
+                            @endif
                         </div>
 
                         <div class="mt-4 pt-4 border-t border-slate-200">
@@ -231,9 +280,20 @@
                         </div>
 
                     </div>
+                    @if ($errors->any())
+                        <div class="mx-4 sm:mx-6 mt-3 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700">
+                            <p class="font-semibold mb-1">Gagal menyimpan. Periksa kembali isian berikut:</p>
+                            <ul class="list-disc pl-4 space-y-0.5">
+                                @foreach ($errors->all() as $error)
+                                    <li>{{ $error }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
                     <div class="bg-white px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse border-t border-slate-100">
-                        <button type="submit" class="w-full inline-flex justify-center rounded-lg border border-transparent shadow-sm px-4 py-2 bg-indigo-600 text-base font-medium text-white hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 sm:ml-3 sm:w-auto sm:text-sm transition-colors disabled:opacity-50" wire:loading.attr="disabled">
-                            <span wire:loading.remove wire:target="store">Simpan Data</span>
+                        <button type="submit" wire:loading.attr="disabled" wire:target="store,signature,stamp" class="w-full inline-flex justify-center rounded-lg border border-transparent shadow-sm px-4 py-2 bg-indigo-600 text-base font-medium text-white hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 sm:ml-3 sm:w-auto sm:text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+                            <span wire:loading.remove wire:target="store,signature,stamp">Simpan Data</span>
+                            <span wire:loading wire:target="signature,stamp">Mengunggah file...</span>
                             <span wire:loading wire:target="store">Menyimpan...</span>
                         </button>
                         <button type="button" wire:click="closeModal" class="mt-3 w-full inline-flex justify-center rounded-lg border border-slate-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm transition-colors">

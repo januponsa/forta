@@ -8,6 +8,7 @@ use App\Models\Assessment;
 use App\Models\AssessmentScore;
 use App\Models\RubricVersion;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use App\Services\DefenseCalculationService;
 use Illuminate\Support\Facades\Auth;
 
@@ -116,20 +117,56 @@ class MentorScoreInput extends Component
 
     public function saveDraft()
     {
-        $this->saveAssessment('draft');
-        session()->flash('message', 'Draft nilai mentor berhasil disimpan.');
-        $this->closeModal();
+        if ($this->saveAssessment('draft')) {
+            session()->flash('message', 'Draft nilai mentor berhasil disimpan.');
+            $this->closeModal();
+        }
     }
 
     public function finalize()
     {
-        $this->saveAssessment('final');
-        session()->flash('message', 'Nilai mentor berhasil difinalisasi.');
-        $this->closeModal();
+        if ($this->saveAssessment('final')) {
+            session()->flash('message', 'Nilai mentor berhasil difinalisasi.');
+            $this->closeModal();
+        }
     }
 
-    private function saveAssessment($status)
+    private function saveAssessment(string $status): bool
     {
+        $this->resetValidation();
+        $validatedScores = [];
+        $validItemIds = [];
+        $hasError = false;
+
+        foreach ($this->rubricItems as $item) {
+            $itemId = $item->id;
+            $validItemIds[$itemId] = true;
+            $maxScore = (float) ($item->max_score ?: 100);
+            $raw = $this->scores[$itemId] ?? '';
+            $trimmed = is_scalar($raw) ? trim((string) $raw) : '';
+
+            if ($trimmed === '') {
+                if ($status === 'final') {
+                    $this->addError('scores.' . $itemId, "Nilai {$item->description} wajib diisi (0 - {$maxScore}).");
+                    $hasError = true;
+                }
+                continue;
+            }
+
+            if (!is_numeric($trimmed) || !preg_match('/^-?\d+(\.\d{1,2})?$/', $trimmed) || (float) $trimmed < 0 || (float) $trimmed > $maxScore) {
+                $this->addError('scores.' . $itemId, "Nilai {$item->description} harus berada antara 0 dan {$maxScore}.");
+                $hasError = true;
+                continue;
+            }
+
+            $validatedScores[$itemId] = round((float) $trimmed, 2);
+        }
+
+        if ($hasError) {
+            session()->flash('error', 'Periksa kembali nilai mentor yang ditandai sebelum menyimpan.');
+            return false;
+        }
+
         $this->calculateTotal();
         
         DB::beginTransaction();
@@ -142,25 +179,23 @@ class MentorScoreInput extends Component
                 [
                     'rubric_version_id' => $this->rubricVersionId,
                     'assessor_type' => 'admin',
-                    'assessor_id' => Auth::id() ?? 1, // fallback to 1 if no auth for test
+                    'assessor_id' => Auth::id(),
                     'status' => $status,
                     'total_score' => $this->totalScore,
                     'notes' => 'Diinput oleh Admin',
                 ]
             );
 
-            foreach ($this->scores as $itemId => $val) {
-                if (is_numeric($val)) {
-                    AssessmentScore::updateOrCreate(
-                        [
-                            'assessment_id' => $assessment->id,
-                            'rubric_item_id' => $itemId,
-                        ],
-                        [
-                            'score' => $val,
-                        ]
-                    );
-                }
+            foreach ($validatedScores as $itemId => $val) {
+                AssessmentScore::updateOrCreate(
+                    [
+                        'assessment_id' => $assessment->id,
+                        'rubric_item_id' => $itemId,
+                    ],
+                    [
+                        'score' => $val,
+                    ]
+                );
             }
 
             // If final, trigger recalculation
@@ -171,9 +206,16 @@ class MentorScoreInput extends Component
             }
 
             DB::commit();
-        } catch (\Exception $e) {
+            return true;
+        } catch (\Throwable $e) {
             DB::rollBack();
-            throw $e;
+            Log::error('Gagal menyimpan nilai mentor.', [
+                'defense_case_id' => $this->caseId,
+                'status' => $status,
+                'exception' => $e->getMessage(),
+            ]);
+            session()->flash('error', 'Terjadi kesalahan saat menyimpan nilai mentor. Silakan coba lagi.');
+            return false;
         }
     }
 

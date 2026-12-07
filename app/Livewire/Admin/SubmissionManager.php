@@ -77,7 +77,14 @@ class SubmissionManager extends Component
         }
         $fileName .= '.xlsx';
 
-        return Excel::download(new SubmissionsExport($this->formFilter ?: null), $fileName);
+        return Excel::download(
+            new SubmissionsExport(
+                $this->formFilter ?: null,
+                $this->statusFilter ?: null,
+                $this->search ?: null
+            ),
+            $fileName
+        );
     }
 
     public function updateStatus($id, $status)

@@ -15,6 +15,7 @@ class DefenseDocumentGenerator
 {
     protected $logoData;
     protected $template;
+    protected $letterheadData;
 
     protected $signatures = [];
 
@@ -195,72 +196,123 @@ class DefenseDocumentGenerator
         return $this->saveDocument($case, $type, $filename, $pdf->output());
     }
 
+    private function fileToDataUri(?string $absPath): ?string
+    {
+        if (!$absPath || !is_file($absPath) || !is_readable($absPath)) {
+            return null;
+        }
+
+        $ext = strtolower(pathinfo($absPath, PATHINFO_EXTENSION));
+        $mime = match ($ext) {
+            'jpg', 'jpeg' => 'image/jpeg',
+            'gif' => 'image/gif',
+            'webp' => 'image/webp',
+            'svg' => 'image/svg+xml',
+            default => 'image/png',
+        };
+
+        $contents = @file_get_contents($absPath);
+        if ($contents === false || $contents === '') {
+            return null;
+        }
+
+        return 'data:' . $mime . ';base64,' . base64_encode($contents);
+    }
+
     private function prepareSharedData(DefenseCase $case)
     {
-        // Try to load logo from multiple sources
-        $this->logoData = '';
-        
-        // Prioritize optimized (resized) logo for fast PDF rendering
-        $optimizedLogo = Storage::disk('public')->path('document-assets/logos/logo_pdf_optimized.png');
-        if (file_exists($optimizedLogo)) {
-            $this->logoData = $optimizedLogo;
-        } else {
-            // Try document-assets/logos first (where the uploaded Pradita logo lives)
+        $logoAbsPath = null;
+
+        // 1. Load active official LetterheadMaster (if configured in Document Template -> Master Header)
+        $letterheadMaster = \App\Models\LetterheadMaster::with('activeVersion.logoAsset.activeVersion')
+            ->active()
+            ->first();
+        $activeLetterheadVersion = $letterheadMaster?->activeVersion;
+
+        // 2. Resolve logo file path in priority order
+        if ($activeLetterheadVersion && $activeLetterheadVersion->logoAsset) {
+            $assetPath = $activeLetterheadVersion->logoAsset->activeVersion->original_path
+                ?? $activeLetterheadVersion->logoAsset->file_path
+                ?? null;
+            if ($assetPath && Storage::disk('public')->exists($assetPath)) {
+                $logoAbsPath = Storage::disk('public')->path($assetPath);
+            }
+        }
+
+        if (!$logoAbsPath) {
+            $optimizedLogo = Storage::disk('public')->path('document-assets/logos/logo_pdf_optimized.png');
+            if (file_exists($optimizedLogo)) {
+                $logoAbsPath = $optimizedLogo;
+            }
+        }
+
+        if (!$logoAbsPath) {
             $logosDir = Storage::disk('public')->path('document-assets/logos');
             if (is_dir($logosDir)) {
                 $files = glob($logosDir . DIRECTORY_SEPARATOR . '*.{png,jpg,jpeg,svg}', GLOB_BRACE);
                 if (!empty($files)) {
-                    $this->logoData = $files[0];
+                    $logoAbsPath = $files[0];
                 }
             }
         }
-        
-        // Fallback to letter-assets/logo.png
-        if (!$this->logoData) {
-            $logoPath = Storage::disk('local')->path('letter-assets/logo.png');
-            if (file_exists($logoPath)) {
-                $this->logoData = $logoPath;
+
+        if (!$logoAbsPath) {
+            $privateLogoPath = Storage::disk('local')->path('letter-assets/logo.png');
+            if (file_exists($privateLogoPath)) {
+                $logoAbsPath = $privateLogoPath;
             }
         }
 
-        // Load template for header/layout info
+        // Convert logo to base64 data URI so it renders identically in browser iframe preview AND DomPDF
+        $this->logoData = $this->fileToDataUri($logoAbsPath) ?? '';
+
+        // 3. Load LetterTemplate if present and build unified letterheadData for Kop Surat
         $this->template = LetterTemplate::first();
 
-        // If no LetterTemplate exists, try to build from LetterheadMaster
+        $universityName = $letterheadMaster->university_name
+            ?? $this->template->university_name
+            ?? 'UNIVERSITAS PRADITA';
+        $faculty = $letterheadMaster->faculty
+            ?? ($this->template->faculty ?? 'Fakultas Sains dan Teknologi');
+        $studyProgram = $letterheadMaster->study_program
+            ?? ($this->template->study_program ?? 'Program Studi Informatika');
+        $campusAddress = $letterheadMaster->campus_address
+            ?? ($this->template->campus_address ?? '');
+
+        $contactParts = array_filter([
+            !empty($letterheadMaster?->phone) ? 'Telp: ' . $letterheadMaster->phone : null,
+            !empty($letterheadMaster?->email) ? 'Email: ' . $letterheadMaster->email : null,
+            !empty($letterheadMaster?->website) ? 'Web: ' . $letterheadMaster->website : null,
+        ]);
+        $contactLine = !empty($contactParts)
+            ? implode(' | ', $contactParts)
+            : ($this->template->contact_info ?? '');
+
+        $this->letterheadData = (object) [
+            'header_html' => $activeLetterheadVersion->header_html ?? null,
+            'university_name' => $universityName,
+            'faculty' => $faculty,
+            'study_program' => $studyProgram,
+            'campus_address' => $campusAddress,
+            'contact_info' => $contactLine,
+            'separator_width' => $activeLetterheadVersion->separator_width ?? 2,
+            'separator_style' => $activeLetterheadVersion->separator_style ?? 'solid',
+            'separator_color' => $activeLetterheadVersion->separator_color ?? '#1f497d',
+        ];
+
         if (!$this->template) {
-            $letterhead = \App\Models\LetterheadMaster::with('activeVersion.logoAsset')->active()->first();
-            if ($letterhead) {
-                // Create a virtual template object from letterhead data
-                $this->template = (object) [
-                    'university_name' => $letterhead->university_name ?? 'UNIVERSITAS PRADITA',
-                    'campus_address' => $letterhead->campus_address ?? '',
-                    'contact_info' => trim(($letterhead->phone ?? '') . ' | ' . ($letterhead->website ?? ''), ' |'),
-                    'margin_top' => $letterhead->activeVersion->margin_top ?? 25,
-                    'margin_bottom' => $letterhead->activeVersion->margin_bottom ?? 25,
-                    'margin_left' => $letterhead->activeVersion->margin_left ?? 25,
-                    'margin_right' => $letterhead->activeVersion->margin_right ?? 25,
-                ];
-                // Try logo from letterhead asset
-                if (!$this->logoData && $letterhead->activeVersion && $letterhead->activeVersion->logoAsset) {
-                    $assetPath = $letterhead->activeVersion->logoAsset->file_path ?? null;
-                    if ($assetPath && Storage::disk('public')->exists($assetPath)) {
-                        $absPath = Storage::disk('public')->path($assetPath);
-                        $this->logoData = $absPath;
-                    }
-                }
-            } else {
-                // Fallback: create empty template so views don't crash
-                $this->template = (object) [
-                    'university_name' => 'UNIVERSITAS PRADITA',
-                    'campus_address' => 'Kampus Utama',
-                    'contact_info' => 'www.pradita.ac.id',
-                ];
-            }
+            $this->template = (object) [
+                'university_name' => $universityName,
+                'campus_address' => $campusAddress,
+                'contact_info' => $contactLine,
+                'margin_top' => $activeLetterheadVersion->margin_top ?? 20,
+                'margin_bottom' => $activeLetterheadVersion->margin_bottom ?? 20,
+                'margin_left' => $activeLetterheadVersion->margin_left ?? 20,
+                'margin_right' => $activeLetterheadVersion->margin_right ?? 20,
+            ];
         }
 
-
-
-        // Get Signatures
+        // Get Signatures (as base64 data URIs for both preview & PDF)
         $supervisor = $case->assignments->where('role', 'supervisor')->first();
         $examiner = $case->assignments->where('role', 'examiner')->first();
         
@@ -275,19 +327,18 @@ class DefenseDocumentGenerator
     private function getSignatureData($path)
     {
         if (!$path) return null;
-        // In local disk, it's usually inside public or private.
-        // Assuming it's in public storage or private storage.
-        if (Storage::disk('public')->exists($path)) {
-            $absPath = Storage::disk('public')->path($path);
-        } elseif (Storage::disk('private')->exists($path)) {
-            $absPath = Storage::disk('private')->path($path);
-        } elseif (Storage::disk('local')->exists($path)) {
-            $absPath = Storage::disk('local')->path($path);
+        $normalized = ltrim($path, '/');
+        if (Storage::disk('public')->exists($normalized)) {
+            $absPath = Storage::disk('public')->path($normalized);
+        } elseif (Storage::disk('private')->exists($normalized)) {
+            $absPath = Storage::disk('private')->path($normalized);
+        } elseif (Storage::disk('local')->exists($normalized)) {
+            $absPath = Storage::disk('local')->path($normalized);
         } else {
             return null;
         }
         
-        return $absPath;
+        return $this->fileToDataUri($absPath);
     }
 
     private function getCommonViewData(DefenseCase $case)
@@ -296,7 +347,7 @@ class DefenseDocumentGenerator
             'case' => $case,
             'logoData' => $this->logoData,
             'template' => $this->template,
-
+            'letterheadData' => $this->letterheadData,
             'signatures' => $this->signatures,
         ];
     }

@@ -125,7 +125,7 @@
 <table class="info-table">
     <tr><td colspan="4" style="height: 8px;"></td></tr>
     <tr>
-        <td style="width: 5%;">12.</td>
+        <td style="width: 5%;">{{ !empty($case->metadata['company_name']) ? '13.' : '12.' }}</td>
         <td colspan="3" style="font-weight: bold;">Pelaksanaan Sidang</td>
     </tr>
     <tr>

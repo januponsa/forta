@@ -6,26 +6,103 @@
     <title>@yield('title', 'FORTA - Form & Registrasi Terpadu Pradita')</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="bg-white font-sans antialiased text-slate-800 min-h-screen flex flex-col selection:bg-teal-600 selection:text-white" x-data="{ mobileMenuOpen: false }">
+<body class="bg-white font-sans antialiased text-slate-800 min-h-screen flex flex-col selection:bg-teal-600 selection:text-white"
+      x-data="{
+          mobileMenuOpen: false,
+          isHomePage: {{ request()->routeIs('home') ? 'true' : 'false' }},
+          activeTab: '{{ request()->routeIs('home') ? 'beranda' : '' }}',
+          syncFromHash() {
+              if (!this.isHomePage) {
+                  this.activeTab = '';
+                  return;
+              }
+              const h = window.location.hash;
+              if (h === '#form-akademik') {
+                  this.activeTab = 'form-akademik';
+              } else if (h === '#kalender-akademik') {
+                  this.activeTab = 'kalender-akademik';
+              } else {
+                  this.activeTab = 'beranda';
+              }
+          },
+          syncFromScroll() {
+              if (!this.isHomePage) return;
+              const calEl = document.getElementById('kalender-akademik');
+              const formEl = document.getElementById('form-akademik');
+              const scrollPos = window.scrollY + 140;
+              if (formEl && calEl) {
+                  const sections = [
+                      { id: 'kalender-akademik', top: calEl.offsetTop },
+                      { id: 'form-akademik', top: formEl.offsetTop },
+                  ].sort((a, b) => a.top - b.top);
+                  let current = 'beranda';
+                  for (const sec of sections) {
+                      if (scrollPos >= sec.top) {
+                          current = sec.id;
+                      }
+                  }
+                  this.activeTab = current;
+              }
+          }
+      }"
+      x-init="
+          syncFromHash();
+          window.addEventListener('hashchange', () => syncFromHash());
+          window.addEventListener('popstate', () => syncFromHash());
+          let scrollTick = false;
+          window.addEventListener('scroll', () => {
+              if (!scrollTick) {
+                  window.requestAnimationFrame(() => {
+                      syncFromScroll();
+                      scrollTick = false;
+                  });
+                  scrollTick = true;
+              }
+          }, { passive: true });
+      ">
     
     <!-- Header -->
     <header class="bg-white border-b border-slate-200 sticky top-0 z-50 shadow-sm">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex justify-between items-center h-20">
                 <!-- Logo -->
-                <div class="flex items-center gap-3">
-                    <img src="https://pradita.ac.id/assets/img/logo-pradita.png" alt="FORTA Logo" class="h-10 w-auto object-contain">
+                <a href="{{ route('home') }}" @click="if (isHomePage) activeTab = 'beranda'" class="flex items-center gap-3 focus:outline-none focus:ring-2 focus:ring-teal-500 rounded-md">
+                    <img src="{{ asset('images/logo-pradita.png') }}"
+                         alt="Logo Universitas Pradita - FORTA"
+                         class="h-10 w-auto object-contain"
+                         onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                    <div style="display: none;" class="h-10 w-10 rounded-lg bg-teal-600 text-white font-extrabold text-sm items-center justify-center tracking-tight">
+                        FT
+                    </div>
                     <div class="hidden sm:block border-l border-slate-300 pl-3">
                         <h1 class="text-xl font-bold text-slate-900 leading-none">FORTA</h1>
                         <p class="text-[10px] uppercase font-semibold tracking-wider text-slate-500 mt-0.5">Form & Registrasi Terpadu</p>
                     </div>
-                </div>
+                </a>
 
                 <!-- Desktop Navigation -->
-                <nav class="hidden md:flex items-center space-x-8">
-                    <a href="{{ route('home') }}" class="text-sm font-medium text-teal-700 border-b-2 border-teal-600 py-7">Beranda</a>
-                    <a href="#form-akademik" class="text-sm font-medium text-slate-600 hover:text-teal-600 py-7 transition-colors">Form Akademik</a>
-                    <a href="#kalender-akademik" class="text-sm font-medium text-slate-600 hover:text-teal-600 py-7 transition-colors">Kalender Akademik</a>
+                <nav class="hidden md:flex items-center space-x-8" aria-label="Navigasi Utama">
+                    <a href="{{ route('home') }}"
+                       @click="if (isHomePage) { activeTab = 'beranda'; if (window.location.hash) { history.pushState(null, '', window.location.pathname); } window.scrollTo({ top: 0, behavior: 'smooth' }); $event.preventDefault(); }"
+                       :aria-current="activeTab === 'beranda' ? 'page' : null"
+                       :class="activeTab === 'beranda' ? 'text-teal-700 border-teal-600' : 'text-slate-600 border-transparent hover:text-teal-600 hover:border-teal-300'"
+                       class="text-sm font-medium border-b-2 py-7 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500">
+                        Beranda
+                    </a>
+                    <a href="{{ request()->routeIs('home') ? '#form-akademik' : route('home') . '#form-akademik' }}"
+                       @click="if (isHomePage) { activeTab = 'form-akademik'; }"
+                       :aria-current="activeTab === 'form-akademik' ? 'page' : null"
+                       :class="activeTab === 'form-akademik' ? 'text-teal-700 border-teal-600' : 'text-slate-600 border-transparent hover:text-teal-600 hover:border-teal-300'"
+                       class="text-sm font-medium border-b-2 py-7 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500">
+                        Form Akademik
+                    </a>
+                    <a href="{{ request()->routeIs('home') ? '#kalender-akademik' : route('home') . '#kalender-akademik' }}"
+                       @click="if (isHomePage) { activeTab = 'kalender-akademik'; }"
+                       :aria-current="activeTab === 'kalender-akademik' ? 'page' : null"
+                       :class="activeTab === 'kalender-akademik' ? 'text-teal-700 border-teal-600' : 'text-slate-600 border-transparent hover:text-teal-600 hover:border-teal-300'"
+                       class="text-sm font-medium border-b-2 py-7 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500">
+                        Kalender Akademik
+                    </a>
                 </nav>
 
                 <!-- Auth Buttons Desktop -->
@@ -62,9 +139,21 @@
         <!-- Mobile Drawer -->
         <div x-show="mobileMenuOpen" style="display: none;" @click.away="mobileMenuOpen = false" class="md:hidden absolute top-20 left-0 w-full bg-white border-b border-slate-200 shadow-lg z-40">
             <div class="px-4 pt-2 pb-6 space-y-1">
-                <a href="{{ route('home') }}" @click="mobileMenuOpen = false" class="block px-3 py-3 rounded-md text-base font-medium text-teal-700 bg-teal-50">Beranda</a>
-                <a href="#form-akademik" @click="mobileMenuOpen = false" class="block px-3 py-3 rounded-md text-base font-medium text-slate-700 hover:bg-slate-50 hover:text-teal-600">Form Akademik</a>
-                <a href="#kalender-akademik" @click="mobileMenuOpen = false" class="block px-3 py-3 rounded-md text-base font-medium text-slate-700 hover:bg-slate-50 hover:text-teal-600">Kalender Akademik</a>
+                <a href="{{ route('home') }}"
+                   @click="mobileMenuOpen = false; if (isHomePage) { activeTab = 'beranda'; if (window.location.hash) { history.pushState(null, '', window.location.pathname); } window.scrollTo({ top: 0, behavior: 'smooth' }); $event.preventDefault(); }"
+                   :aria-current="activeTab === 'beranda' ? 'page' : null"
+                   :class="activeTab === 'beranda' ? 'text-teal-700 bg-teal-50 border-l-4 border-teal-600' : 'text-slate-700 hover:bg-slate-50 hover:text-teal-600'"
+                   class="block px-3 py-3 rounded-md text-base font-medium transition-colors">Beranda</a>
+                <a href="{{ request()->routeIs('home') ? '#form-akademik' : route('home') . '#form-akademik' }}"
+                   @click="mobileMenuOpen = false; if (isHomePage) { activeTab = 'form-akademik'; }"
+                   :aria-current="activeTab === 'form-akademik' ? 'page' : null"
+                   :class="activeTab === 'form-akademik' ? 'text-teal-700 bg-teal-50 border-l-4 border-teal-600' : 'text-slate-700 hover:bg-slate-50 hover:text-teal-600'"
+                   class="block px-3 py-3 rounded-md text-base font-medium transition-colors">Form Akademik</a>
+                <a href="{{ request()->routeIs('home') ? '#kalender-akademik' : route('home') . '#kalender-akademik' }}"
+                   @click="mobileMenuOpen = false; if (isHomePage) { activeTab = 'kalender-akademik'; }"
+                   :aria-current="activeTab === 'kalender-akademik' ? 'page' : null"
+                   :class="activeTab === 'kalender-akademik' ? 'text-teal-700 bg-teal-50 border-l-4 border-teal-600' : 'text-slate-700 hover:bg-slate-50 hover:text-teal-600'"
+                   class="block px-3 py-3 rounded-md text-base font-medium transition-colors">Kalender Akademik</a>
                 
                 <div class="mt-4 pt-4 border-t border-slate-200 flex flex-col gap-3">
                     <a href="{{ route('login') }}" class="w-full inline-flex items-center justify-center px-4 py-2.5 text-base font-semibold text-white bg-teal-600 rounded-md hover:bg-teal-700">Masuk</a>
@@ -84,7 +173,10 @@
             <div class="grid grid-cols-1 md:grid-cols-4 gap-8">
                 <div class="md:col-span-2">
                     <div class="flex items-center gap-3 mb-4">
-                        <img src="https://pradita.ac.id/assets/img/logo-pradita.png" alt="FORTA Logo" class="h-10 w-auto object-contain brightness-0 invert">
+                        <img src="{{ asset('images/logo-pradita.png') }}"
+                             alt="Logo Universitas Pradita - FORTA"
+                             class="h-10 w-auto object-contain brightness-0 invert"
+                             onerror="this.style.display='none';">
                         <div class="border-l border-slate-600 pl-3">
                             <h2 class="text-xl font-bold text-white leading-none">FORTA</h2>
                         </div>

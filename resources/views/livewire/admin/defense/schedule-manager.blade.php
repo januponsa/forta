@@ -173,32 +173,35 @@
                             </td>
 
                             <!-- Aksi -->
-                            <td class="px-6 py-4 whitespace-nowrap text-right text-xs font-medium space-x-2">
-                                @if($isScheduled)
-                                    <!-- Edit Jadwal -->
-                                    <button type="button" wire:click="openModal({{ $case->id }})" class="inline-flex items-center gap-1 px-3 py-1.5 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 rounded-lg transition-colors shadow-sm">
-                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                                        </svg>
-                                        Edit
-                                    </button>
+                            <td class="px-6 py-4 whitespace-nowrap text-right text-xs font-medium">
+                                <div class="inline-flex flex-wrap items-center justify-end gap-1.5">
+                                    @if($isScheduled)
+                                        <x-admin.action-button
+                                            variant="primary"
+                                            icon="edit"
+                                            label="Edit"
+                                            wire:click="openModal({{ $case->id }})"
+                                            wire:target="openModal({{ $case->id }})"
+                                            title="Edit Jadwal Sidang" />
 
-                                    <!-- Hapus Jadwal -->
-                                    <button type="button" wire:click="deleteSchedule({{ $case->id }})" wire:confirm="Apakah Anda yakin ingin membatalkan dan menghapus jadwal sidang untuk {{ $case->student->name }}?" class="inline-flex items-center gap-1 px-3 py-1.5 bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 rounded-lg transition-colors shadow-sm">
-                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                        </svg>
-                                        Hapus
-                                    </button>
-                                @else
-                                    <!-- Buat Jadwal Baru -->
-                                    <button type="button" wire:click="openModal({{ $case->id }})" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-medium rounded-lg shadow-sm transition-colors">
-                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-                                        </svg>
-                                        Atur Jadwal
-                                    </button>
-                                @endif
+                                        <x-admin.action-button
+                                            variant="danger"
+                                            icon="trash"
+                                            label="Hapus"
+                                            wire:click="deleteSchedule({{ $case->id }})"
+                                            wire:target="deleteSchedule({{ $case->id }})"
+                                            wire:confirm="Apakah Anda yakin ingin membatalkan dan menghapus jadwal sidang untuk {{ $case->student->name }}?"
+                                            title="Hapus Jadwal Sidang" />
+                                    @else
+                                        <x-admin.action-button
+                                            variant="solid-success"
+                                            icon="plus"
+                                            label="Atur Jadwal"
+                                            wire:click="openModal({{ $case->id }})"
+                                            wire:target="openModal({{ $case->id }})"
+                                            title="Atur Jadwal Sidang Baru" />
+                                    @endif
+                                </div>
                             </td>
                         </tr>
                         @empty

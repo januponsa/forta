@@ -8,7 +8,7 @@
 </head>
 <body class="bg-gray-100 flex flex-col items-center justify-center h-screen">
     <div class="bg-white p-10 rounded-lg shadow-lg w-full max-w-md text-center">
-        <img src="https://pradita.ac.id/assets/img/logo-pradita.png" alt="Pradita Logo" class="mx-auto h-20 mb-6">
+        <img src="{{ asset('images/logo-pradita.png') }}" alt="Logo Universitas Pradita" class="mx-auto h-20 mb-6 object-contain" onerror="this.style.display='none';">
         <h1 class="text-3xl font-bold mb-2 text-gray-800">FORTA</h1>
         <p class="text-gray-600 mb-8">Form & Registrasi Terpadu Akademik<br>Universitas Pradita</p>
         

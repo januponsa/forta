@@ -62,19 +62,35 @@
                                 @endif
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                                @if($log->final_pdf_path)
-                                    <a href="{{ route('admin.file.download', ['path' => $log->final_pdf_path]) }}" class="text-indigo-600 hover:text-indigo-900 mr-3" title="Unduh PDF">
-                                        <svg class="h-5 w-5 inline-block" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                                        </svg>
-                                    </a>
-                                @endif
-                                <a href="{{ route('admin.internship-letter.show', ['id' => $log->source_id]) }}" class="text-gray-600 hover:text-gray-900" title="Detail Pengajuan">
-                                    <svg class="h-5 w-5 inline-block" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                                    </svg>
-                                </a>
+                                <div class="inline-flex items-center justify-end gap-2">
+                                    @if($log->final_pdf_path)
+                                        <a href="{{ route('admin.file.download', ['path' => $log->final_pdf_path]) }}"
+                                           target="_blank"
+                                           class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-indigo-500 transition-colors"
+                                           title="Unduh PDF Surat">
+                                            <svg class="h-4 w-4 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                                            </svg>
+                                            <span>Unduh PDF</span>
+                                        </a>
+                                    @endif
+
+                                    @if($log->source_type === \App\Models\InternshipLetterRequest::class && $log->source_id)
+                                        <a href="{{ route('admin.internship-letters.show', ['id' => $log->source_id]) }}"
+                                           class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium bg-gray-50 text-gray-700 border border-gray-200 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-gray-500 transition-colors"
+                                           title="Detail Pengajuan Surat Magang">
+                                            <svg class="h-4 w-4 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                            </svg>
+                                            <span>Detail</span>
+                                        </a>
+                                    @elseif(!$log->final_pdf_path)
+                                        <span class="inline-flex items-center px-2.5 py-1.5 rounded-md text-xs font-medium bg-gray-100 text-gray-400 cursor-not-allowed" title="Dokumen surat tidak tersedia">
+                                            Tidak Tersedia
+                                        </span>
+                                    @endif
+                                </div>
                             </td>
                         </tr>
                     @empty

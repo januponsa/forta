@@ -50,30 +50,30 @@
 
     <!-- Quick Stats Cards -->
     <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 relative z-20 -mt-10">
-        <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
-            <div class="bg-white rounded-xl shadow border border-slate-200 p-4 flex flex-col items-center text-center">
-                <span class="text-2xl font-bold text-teal-600 mb-1">{{ $stats['activeCount'] }}</span>
+        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+            <div class="bg-white rounded-xl shadow border border-slate-200 p-4 flex flex-col items-center justify-center text-center min-h-[88px]">
+                <span class="text-2xl font-bold text-teal-600 mb-1 leading-tight">{{ $stats['activeCount'] }}</span>
                 <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Form Aktif</span>
             </div>
-            <div class="bg-white rounded-xl shadow border border-slate-200 p-4 flex flex-col items-center text-center">
-                <span class="text-xl font-bold text-slate-800 mb-1 truncate w-full" title="{{ $stats['activeSemester'] }}">{{ $stats['activeSemester'] }}</span>
+            <div class="bg-white rounded-xl shadow border border-slate-200 p-4 flex flex-col items-center justify-center text-center min-h-[88px] col-span-2 md:col-span-1">
+                <span class="text-sm sm:text-base font-bold text-slate-800 mb-1 leading-snug break-words w-full" title="{{ $stats['activeSemester'] ?: '-' }}">{{ $stats['activeSemester'] ?: '-' }}</span>
                 <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Semester Aktif</span>
             </div>
-            <div class="bg-white rounded-xl shadow border border-slate-200 p-4 flex flex-col items-center text-center">
-                <span class="text-xl font-bold text-slate-800 mb-1 truncate w-full" title="{{ $stats['currentMeetingWeek'] ? 'Pertemuan ' . $stats['currentMeetingWeek']->meeting_number : '-' }}">
+            <div class="bg-white rounded-xl shadow border border-slate-200 p-4 flex flex-col items-center justify-center text-center min-h-[88px]">
+                <span class="text-base sm:text-lg font-bold text-slate-800 mb-1 leading-snug w-full" title="{{ $stats['currentMeetingWeek'] ? 'Pertemuan ' . $stats['currentMeetingWeek']->meeting_number : '-' }}">
                     {{ $stats['currentMeetingWeek'] ? 'Prt. ' . $stats['currentMeetingWeek']->meeting_number : '-' }}
                 </span>
                 <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Pekan Ini</span>
             </div>
-            <div class="bg-white rounded-xl shadow border border-slate-200 p-4 flex flex-col items-center text-center">
-                <span class="text-xl font-bold text-slate-800 mb-1 truncate w-full" title="{{ $stats['nextHoliday'] ? $stats['nextHoliday']->title : '-' }}">
-                    {{ $stats['nextHoliday'] ? \Illuminate\Support\Str::limit($stats['nextHoliday']->title, 12) : '-' }}
+            <div class="bg-white rounded-xl shadow border border-slate-200 p-4 flex flex-col items-center justify-center text-center min-h-[88px]">
+                <span class="text-sm sm:text-base font-bold text-slate-800 mb-1 leading-snug break-words w-full" title="{{ $stats['nextHoliday'] ? $stats['nextHoliday']->title : '-' }}">
+                    {{ $stats['nextHoliday'] ? \Illuminate\Support\Str::limit($stats['nextHoliday']->title, 24) : '-' }}
                 </span>
                 <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Libur Terdekat</span>
             </div>
-            <div class="bg-white rounded-xl shadow border border-slate-200 p-4 flex flex-col items-center text-center">
-                <span class="text-xl font-bold text-slate-800 mb-1 truncate w-full" title="{{ $stats['nextExam'] ? $stats['nextExam']->title : '-' }}">
-                    {{ $stats['nextExam'] ? \Illuminate\Support\Str::limit($stats['nextExam']->title, 12) : '-' }}
+            <div class="bg-white rounded-xl shadow border border-slate-200 p-4 flex flex-col items-center justify-center text-center min-h-[88px]">
+                <span class="text-sm sm:text-base font-bold text-slate-800 mb-1 leading-snug break-words w-full" title="{{ $stats['nextExam'] ? $stats['nextExam']->title : '-' }}">
+                    {{ $stats['nextExam'] ? \Illuminate\Support\Str::limit($stats['nextExam']->title, 24) : '-' }}
                 </span>
                 <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Ujian Terdekat</span>
             </div>

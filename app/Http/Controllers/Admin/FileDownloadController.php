@@ -11,8 +11,12 @@ class FileDownloadController extends Controller
     public function downloadPrivate(Request $request)
     {
         $path = $request->query('path');
-        
-        if (!$path || !Storage::disk('private')->exists($path)) {
+
+        if (!is_string($path) || $path === '' || str_contains($path, '..') || str_starts_with($path, '/') || str_starts_with($path, '\\')) {
+            abort(404, 'File tidak ditemukan.');
+        }
+
+        if (!Storage::disk('private')->exists($path)) {
             abort(404, 'File tidak ditemukan.');
         }
 

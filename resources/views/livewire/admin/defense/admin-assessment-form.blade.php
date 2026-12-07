@@ -25,27 +25,48 @@
             </div>
         @endif
         
-        <div class="bg-blue-50 p-4 rounded-lg flex justify-between items-center mb-6">
-            <span class="font-semibold text-blue-800">Total Nilai {{ ucfirst($role == 'supervisor' ? 'Pembimbing' : 'Penguji') }}</span>
-            <span class="text-2xl font-bold text-blue-900">{{ $totalScore }}</span>
+        <div class="p-4 rounded-lg flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 mb-6 {{ $hasInvalidScores ? 'bg-red-50 border border-red-300' : 'bg-blue-50' }}">
+            <div>
+                <span class="font-semibold {{ $hasInvalidScores ? 'text-red-800' : 'text-blue-800' }}">Total Nilai {{ ucfirst($role == 'supervisor' ? 'Pembimbing' : 'Penguji') }}</span>
+                @if($hasInvalidScores)
+                    <p class="text-xs text-red-700 mt-0.5">Terdapat nilai yang melampaui batas atau tidak valid. Periksa kolom bertanda merah.</p>
+                @endif
+            </div>
+            <div class="text-right">
+                @if($hasInvalidScores)
+                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-800">Nilai Tidak Valid</span>
+                    <div class="text-xs text-red-600 mt-1">Total valid terakhir: {{ number_format((float) $totalScore, 2) }} / {{ $maxTotalScore }}</div>
+                @else
+                    <span class="text-2xl font-bold text-blue-900">{{ rtrim(rtrim(number_format((float) $totalScore, 2, '.', ''), '0'), '.') }} <span class="text-sm font-normal text-blue-600">/ {{ $maxTotalScore }}</span></span>
+                @endif
+            </div>
         </div>
 
         <form>
             @foreach($rubricSections as $section)
             <div class="mb-8">
-                <h4 class="font-bold text-gray-800 border-b pb-2 mb-4">{{ $section->name }} (Bobot: {{ $section->weight }}%)</h4>
+                <h4 class="font-bold text-gray-800 border-b pb-2 mb-4">{{ $section->name }} @if($section->max_score)(Maks {{ $section->max_score }})@endif</h4>
                 
                 @foreach($section->items as $item)
-                <div class="mb-4 flex flex-col sm:flex-row sm:justify-between sm:items-center bg-white p-4 shadow-sm rounded-lg border">
-                    <div class="flex-1">
-                        <label class="block text-sm font-medium text-gray-700 mb-1">{{ $item->description }}</label>
-                        <p class="text-xs text-gray-500">Skor Max: {{ $item->max_score }}</p>
+                @php($hasItemError = $errors->has('scores.' . $item->id))
+                <div class="mb-4 flex flex-col sm:flex-row sm:justify-between sm:items-center p-4 shadow-sm rounded-lg border {{ $hasItemError ? 'bg-red-50/60 border-red-300' : 'bg-white border-gray-200' }}">
+                    <div class="flex-1 sm:pr-4">
+                        <label for="score-item-{{ $item->id }}" class="block text-sm font-medium {{ $hasItemError ? 'text-red-800' : 'text-gray-700' }} mb-1">{{ $item->name ?: $item->description }}</label>
+                        @if($item->name && $item->description)
+                            <p class="text-xs text-gray-500 mb-1">{{ $item->description }}</p>
+                        @endif
+                        <p class="text-xs {{ $hasItemError ? 'text-red-600 font-medium' : 'text-gray-500' }}">Rentang Skor: 0 &ndash; {{ $item->max_score }}</p>
                     </div>
                     <div class="mt-2 sm:mt-0 sm:w-1/4">
-                        <input type="number" step="0.01" min="0" max="{{ $item->max_score }}" 
-                               wire:model.live="scores.{{ $item->id }}" 
+                        <input id="score-item-{{ $item->id }}"
+                               type="number" step="0.01" min="0" max="{{ $item->max_score }}" 
+                               wire:model.live.debounce.300ms="scores.{{ $item->id }}" 
                                @if($isFinal) disabled @endif
-                               class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm {{ $isFinal ? 'bg-gray-100' : '' }}">
+                               placeholder="0 - {{ $item->max_score }}"
+                               class="w-full rounded-md shadow-sm sm:text-sm text-right {{ $isFinal ? 'bg-gray-100 border-gray-300' : ($hasItemError ? 'border-red-500 bg-white text-red-900 focus:border-red-500 focus:ring-red-500' : 'border-gray-300 focus:border-indigo-500 focus:ring-indigo-500') }}">
+                        @error('scores.'.$item->id)
+                            <span class="text-xs text-red-600 mt-1 block font-medium">{{ $message }}</span>
+                        @enderror
                     </div>
                 </div>
                 @endforeach
@@ -78,10 +99,14 @@
             <div class="mb-8">
                 <h4 class="font-bold text-gray-800 border-b pb-2 mb-4">Tanda Tangan Dosen</h4>
                 <div class="bg-white p-4 shadow-sm rounded-lg border">
-                    @if($existingSignaturePath)
+                    @if($existingSignaturePath && (\Illuminate\Support\Facades\Storage::disk('public')->exists(ltrim($existingSignaturePath, '/')) || \Illuminate\Support\Facades\Storage::disk('private')->exists(ltrim($existingSignaturePath, '/'))))
                     <div class="mb-4 p-3 bg-gray-50 border border-gray-200 rounded inline-block">
                         <p class="text-xs text-gray-500 mb-2 font-medium uppercase">Tanda Tangan Saat Ini:</p>
-                        <img src="{{ Storage::url($existingSignaturePath) }}" alt="TTD" class="max-h-16 object-contain">
+                        <img src="{{ route('lecturers.signature.show', ['lecturer' => $lecturerId]) }}" alt="TTD" class="max-h-16 object-contain">
+                    </div>
+                    @elseif($existingSignaturePath)
+                    <div class="mb-4 p-3 bg-amber-50 border border-amber-200 rounded inline-block text-sm text-amber-700">
+                        File tanda tangan dosen tidak ditemukan di penyimpanan. Silakan unggah ulang.
                     </div>
                     @else
                     <div class="mb-4 p-3 bg-yellow-50 border border-yellow-200 rounded inline-block text-sm text-yellow-700">
@@ -123,4 +148,51 @@
             </div>
         </form>
     </div>
+
+    @if($showValidationPopup && count($validationPopupErrors) > 0)
+        <div class="fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true">
+            <div class="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:p-0">
+                <div class="fixed inset-0 bg-gray-900/50 transition-opacity" wire:click="closeValidationPopup"></div>
+                <div class="relative inline-block bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:max-w-lg sm:w-full border border-red-200">
+                    <div class="bg-red-50 px-5 py-4 border-b border-red-200 flex items-center gap-3">
+                        <div class="shrink-0 flex items-center justify-center h-10 w-10 rounded-full bg-red-100">
+                            <svg class="h-6 w-6 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                            </svg>
+                        </div>
+                        <div>
+                            <h3 class="text-base font-semibold text-red-900">Nilai Melebihi Batas atau Tidak Valid</h3>
+                            <p class="text-xs text-red-700 mt-0.5">Periksa kembali nilai yang ditandai sebelum menyimpan.</p>
+                        </div>
+                    </div>
+                    <div class="px-5 py-4 max-h-72 overflow-y-auto">
+                        <ul class="list-disc pl-5 space-y-1.5 text-sm text-gray-700">
+                            @foreach($validationPopupErrors as $errMsg)
+                                <li>{{ $errMsg }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                    <div class="bg-gray-50 px-5 py-3 flex justify-end border-t border-gray-200">
+                        <button type="button" wire:click="closeValidationPopup" class="inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-red-600 text-sm font-medium text-white hover:bg-red-700">
+                            Periksa & Perbaiki
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    <script>
+        document.addEventListener('livewire:init', () => {
+            Livewire.on('focus-invalid-score', ({ itemId }) => {
+                setTimeout(() => {
+                    const el = document.getElementById('score-item-' + itemId);
+                    if (el) {
+                        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        el.focus();
+                    }
+                }, 80);
+            });
+        });
+    </script>
 </div>
